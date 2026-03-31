@@ -1,0 +1,11 @@
+server:
+  port: 8080
+
+app:
+  welcome-message: Welcome to the app
+
+logging:
+  file:
+    name: ${APP_LOG_FILE:./app/logs/app.log}
+  level:
+    root: ${APP_LOG_LEVEL:INFO}

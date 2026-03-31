@@ -1,0 +1,8 @@
+target/
+build/
+.gradle/
+.gradle-wrapper/
+.m2/
+.idea/
+.DS_Store
+app/
