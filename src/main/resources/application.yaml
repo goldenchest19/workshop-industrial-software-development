@@ -2,7 +2,7 @@ server:
   port: 8080
 
 app:
-  welcome-message: Welcome to the app
+  welcome-message: ${WELCOME_MSG:Welcome to the app}
 
 logging:
   file:
