@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: app-logs-archive
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: logs-archiver
+              image: busybox:1.36
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  mkdir -p /app/logs
+                  wget -qO /app/logs/app.log http://java-app-service/logs
+                  echo "Fetched logs:"
+                  cat /app/logs/app.log
+                  timestamp=$(date +%Y%m%d-%H%M%S)
+                  tar -czf /tmp/app-logs-${timestamp}.tar.gz /app/logs/
+                  echo "Created archive: /tmp/app-logs-${timestamp}.tar.gz"
+                  ls -lh /tmp/app-logs-${timestamp}.tar.gz

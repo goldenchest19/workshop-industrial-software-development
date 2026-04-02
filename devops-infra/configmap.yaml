@@ -4,6 +4,6 @@ metadata:
   name: app-config
 data:
   SERVER_PORT: "8080"
-  LOG_LEVEL: "INFO"
+  APP_LOG_LEVEL: "INFO"
   WELCOME_MSG: "Hello student, let's go botat!!!"
   APP_LOG_FILE: "/app/logs/app.log"
