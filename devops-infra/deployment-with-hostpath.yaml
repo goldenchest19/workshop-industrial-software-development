@@ -17,7 +17,8 @@ spec:
           image: java-app:1.0
           imagePullPolicy: Never
           ports:
-            - containerPort: 8080
+            - name: http
+              containerPort: 8080
           envFrom:
             - configMapRef:
                 name: app-config
