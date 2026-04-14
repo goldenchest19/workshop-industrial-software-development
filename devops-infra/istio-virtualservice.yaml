@@ -1,0 +1,87 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: java-app-ingress-virtualservice
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - java-app-gateway
+  http:
+    - name: post-log-delivery-policy
+      match:
+        - method:
+            exact: POST
+          uri:
+            exact: /log
+      timeout: 1s
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+        retryOn: gateway-error,connect-failure,refused-stream,reset,5xx
+      route:
+        - destination:
+            host: java-app-service.default.svc.cluster.local
+            port:
+              number: 80
+    - name: known-application-routes
+      match:
+        - uri:
+            exact: /
+        - uri:
+            exact: /status
+        - uri:
+            exact: /logs
+        - uri:
+            exact: /swagger-ui.html
+        - uri:
+            prefix: /v3/api-docs
+        - uri:
+            prefix: /webjars/
+      route:
+        - destination:
+            host: java-app-service.default.svc.cluster.local
+            port:
+              number: 80
+    - name: unknown-routes
+      directResponse:
+        status: 404
+        body:
+          string: "Not Found"
+      headers:
+        response:
+          set:
+            content-type: text/plain
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: java-app-mesh-virtualservice
+spec:
+  hosts:
+    - java-app-service.default.svc.cluster.local
+  gateways:
+    - mesh
+  http:
+    - name: inject-delay-into-post-log
+      match:
+        - method:
+            exact: POST
+          uri:
+            exact: /log
+      fault:
+        delay:
+          fixedDelay: 2s
+          percentage:
+            value: 100
+      route:
+        - destination:
+            host: java-app-service.default.svc.cluster.local
+            port:
+              number: 80
+    - name: default-internal-route
+      route:
+        - destination:
+            host: java-app-service.default.svc.cluster.local
+            port:
+              number: 80
