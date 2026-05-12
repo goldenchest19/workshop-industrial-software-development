@@ -14,6 +14,12 @@ CRONJOB_FILE="${INFRA_DIR}/cronjob.yaml"
 ISTIO_GATEWAY_FILE="${INFRA_DIR}/istio-gateway.yaml"
 ISTIO_VIRTUALSERVICE_FILE="${INFRA_DIR}/istio-virtualservice.yaml"
 ISTIO_DESTINATIONRULE_FILE="${INFRA_DIR}/istio-destinationrule.yaml"
+MONITORING_NAMESPACE_FILE="${INFRA_DIR}/monitoring-namespace.yaml"
+PROMETHEUS_RBAC_FILE="${INFRA_DIR}/prometheus-rbac.yaml"
+PROMETHEUS_CONFIG_FILE="${INFRA_DIR}/prometheus-configmap.yaml"
+PROMETHEUS_DEPLOYMENT_FILE="${INFRA_DIR}/prometheus-deployment.yaml"
+PROMETHEUS_SERVICE_FILE="${INFRA_DIR}/prometheus-service.yaml"
+PROMETHEUS_NAMESPACE="monitoring"
 
 if ! command -v kubectl >/dev/null 2>&1; then
   echo "kubectl is required but was not found in PATH" >&2
@@ -22,6 +28,16 @@ fi
 
 if ! command -v istioctl >/dev/null 2>&1; then
   echo "istioctl is required but was not found in PATH" >&2
+  exit 1
+fi
+
+if ! command -v minikube >/dev/null 2>&1; then
+  echo "minikube is required but was not found in PATH" >&2
+  exit 1
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "docker is required but was not found in PATH" >&2
   exit 1
 fi
 
@@ -34,7 +50,12 @@ for file in \
   "${CRONJOB_FILE}" \
   "${ISTIO_GATEWAY_FILE}" \
   "${ISTIO_VIRTUALSERVICE_FILE}" \
-  "${ISTIO_DESTINATIONRULE_FILE}"
+  "${ISTIO_DESTINATIONRULE_FILE}" \
+  "${MONITORING_NAMESPACE_FILE}" \
+  "${PROMETHEUS_RBAC_FILE}" \
+  "${PROMETHEUS_CONFIG_FILE}" \
+  "${PROMETHEUS_DEPLOYMENT_FILE}" \
+  "${PROMETHEUS_SERVICE_FILE}"
 do
   if [[ ! -f "${file}" ]]; then
     echo "Required manifest not found: ${file}" >&2
@@ -42,6 +63,15 @@ do
   fi
 done
 
+echo "Building application artifact..."
+./gradlew bootJar
+
+echo
+echo "Building Docker image inside Minikube..."
+eval "$(minikube docker-env --shell bash)"
+docker build -t java-app:1.0 .
+
+echo
 echo "Installing or updating Istio..."
 istioctl install --set profile=demo -y
 
@@ -65,6 +95,11 @@ kubectl apply -f "${CRONJOB_FILE}"
 kubectl apply -f "${ISTIO_GATEWAY_FILE}"
 kubectl apply -f "${ISTIO_VIRTUALSERVICE_FILE}"
 kubectl apply -f "${ISTIO_DESTINATIONRULE_FILE}"
+kubectl apply -f "${MONITORING_NAMESPACE_FILE}"
+kubectl apply -f "${PROMETHEUS_RBAC_FILE}"
+kubectl apply -f "${PROMETHEUS_CONFIG_FILE}"
+kubectl apply -f "${PROMETHEUS_DEPLOYMENT_FILE}"
+kubectl apply -f "${PROMETHEUS_SERVICE_FILE}"
 
 echo
 echo "Waiting for java-app-pod to become Ready..."
@@ -87,8 +122,16 @@ if kubectl get deployment -n istio-system istio-ingressgateway >/dev/null 2>&1; 
 fi
 
 echo
+echo "Waiting for Prometheus rollout..."
+kubectl rollout status deployment/prometheus -n "${PROMETHEUS_NAMESPACE}" --timeout=300s
+
+echo
 echo "Current workload status:"
 kubectl get pods -o wide
+
+echo
+echo "Monitoring status:"
+kubectl get pods -n "${PROMETHEUS_NAMESPACE}"
 
 echo
 echo "CronJob status:"

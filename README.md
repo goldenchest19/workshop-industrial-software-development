@@ -142,3 +142,60 @@ curl -i -X POST "$INGRESS_URL/log" \
 - delay `2s`
 - timeout `1s`
 - retries `2`
+
+## Домашнее задание 3. Мониторинг через Prometheus
+
+### Цель
+
+В третьей части работы в существующую Kubernetes-систему был добавлен мониторинг через `Prometheus`.
+
+Требовалось:
+
+- развернуть Prometheus в кластере
+- обеспечить сбор метрик приложения
+- обеспечить сбор Istio/Envoy-метрик
+- настроить автоматическое обнаружение целей через `kubernetes_sd_configs`
+- встроить развёртывание мониторинга в `deploy.sh`
+
+### Выбранный подход
+
+Мониторинг был настроен через:
+
+- отдельный `Namespace`
+- `ServiceAccount`, `ClusterRole`, `ClusterRoleBinding`
+- `ConfigMap` с `prometheus.yml`
+- `Deployment`
+- `Service`
+
+
+### Что изменилось в deploy.sh
+
+Скрипт deploy.sh был расширен и теперь:
+
+- собирает `bootJar`
+- пересобирает Docker-образ `java-app:1.0` прямо в Docker daemon Minikube
+- устанавливает или обновляет Istio
+- применяет обычные Kubernetes-манифесты
+- применяет Prometheus-манифесты
+- ждёт rollout `Prometheus`
+
+### Результат работы
+
+В результате проверки было подтверждено, что:
+
+- приложение экспортирует Prometheus-метрики
+- Prometheus собирает пользовательские метрики с `java-app-service`
+- Prometheus собирает Istio/Envoy-метрики с sidecar контейнеров `istio-proxy`
+- запросы `baseapp_log_requests_total`, `baseapp_log_requests_success_total`, `baseapp_log_requests_failure_total` возвращают данные
+- запрос `istio_requests_total` также возвращает данные
+
+### Итог
+
+В третьем задании в систему был успешно добавлен мониторинг через `Prometheus`.
+
+Итоговая конфигурация включает:
+
+- пользовательские метрики приложения
+- сбор метрик через `kubernetes_sd_configs`
+- сбор Istio-метрик
+- автоматическое развёртывание мониторинга через `deploy.sh`

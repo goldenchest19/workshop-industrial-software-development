@@ -9,3 +9,9 @@ logging:
     name: ${APP_LOG_FILE:./app/logs/app.log}
   level:
     root: ${APP_LOG_LEVEL:INFO}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: prometheus
